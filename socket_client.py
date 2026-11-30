@@ -18,7 +18,7 @@ def main():
                 label = input("전송할 자모 (q: 종료): ")
                 if label == "q":
                     break
-                print("C++ 응답:", send_result(connection, reader, label))
+                print("C 응답:", send_result(connection, reader, label))
 
 
 if __name__ == "__main__":
