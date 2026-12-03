@@ -13,34 +13,35 @@ extern char **environ;
 typedef struct {
     const char* id;
     const char* filename;
+    const char* composed_filename;
 } SoundEntry;
 
 static const SoundEntry SOUND_TABLE[] = {
     // 공통 신호음 (1개)
-    {"problem",    "문제.wav"},
+    {"problem", "문제.wav", "문제.wav"},
 
     // 기본 자음 (14개)
-    {"ㄱ", "기역.wav"}, {"ㄴ", "니은.wav"}, {"ㄷ", "디귿.wav"},
-    {"ㄹ", "리을.wav"}, {"ㅁ", "미음.wav"}, {"ㅂ", "비읍.wav"},
-    {"ㅅ", "시옷.wav"}, {"ㅇ", "이응.wav"}, {"ㅈ", "지읒.wav"},
-    {"ㅊ", "치읓.wav"}, {"ㅋ", "키읔.wav"}, {"ㅌ", "티읕.wav"},
-    {"ㅍ", "피읖.wav"}, {"ㅎ", "히읗.wav"},
+    {"ㄱ", "기역.wav", "기역.wav"}, {"ㄴ", "니은.wav", "니은.wav"}, {"ㄷ", "디귿.wav", "디귿.wav"},
+    {"ㄹ", "리을.wav", "리을.wav"}, {"ㅁ", "미음.wav", "미음.wav"}, {"ㅂ", "비읍.wav", "비읍.wav"},
+    {"ㅅ", "시옷.wav", "시옷.wav"}, {"ㅇ", "이응.wav", "이응.wav"}, {"ㅈ", "지읒.wav", "지읒.wav"},
+    {"ㅊ", "치읓.wav", "치읓.wav"}, {"ㅋ", "키읔.wav", "키읔.wav"}, {"ㅌ", "티읕.wav", "티읕.wav"},
+    {"ㅍ", "피읖.wav", "피읖.wav"}, {"ㅎ", "히읗.wav", "히읗.wav"},
 
     // 모음 (17개)
-    {"ㅏ", "아.wav"},   {"ㅑ", "야.wav"},   {"ㅓ", "어.wav"},
-    {"ㅕ", "여.wav"},   {"ㅗ", "오.wav"},   {"ㅛ", "요.wav"},
-    {"ㅜ", "우.wav"},   {"ㅠ", "유.wav"},   {"ㅡ", "으.wav"},
-    {"ㅣ", "이.wav"},   {"ㅐ", "애.wav"},   {"ㅒ", "얘.wav"},
-    {"ㅔ", "에.wav"},   {"ㅖ", "예.wav"},   {"ㅢ", "의.wav"},
-    {"ㅚ", "외.wav"},   {"ㅟ", "위.wav"},
+    {"ㅏ", "아.wav", "아.wav"},   {"ㅑ", "야.wav", "야.wav"},   {"ㅓ", "어.wav", "어.wav"},
+    {"ㅕ", "여.wav", "여.wav"},   {"ㅗ", "오.wav", "오.wav"},   {"ㅛ", "요.wav", "요.wav"},
+    {"ㅜ", "우.wav", "우.wav"},   {"ㅠ", "유.wav", "유.wav"},   {"ㅡ", "으.wav", "으.wav"},
+    {"ㅣ", "이.wav", "이.wav"},   {"ㅐ", "애.wav", "애.wav"},   {"ㅒ", "얘.wav", "얘.wav"},
+    {"ㅔ", "에.wav", "에.wav"},   {"ㅖ", "예.wav", "예.wav"},   {"ㅢ", "의.wav", "의.wav"},
+    {"ㅚ", "외.wav", "외.wav"},   {"ㅟ", "위.wav", "위.wav"},
 
     // 게임 진행 안내 (6개)
-    {"game_start", "게임시작.wav"},
-    {"correct",    "정답.wav"},
-    {"timeout",    "시간초과.wav"},
-    {"pause",      "일시정지.wav"},
-    {"win_1p",     "1P승리.wav"},
-    {"win_2p",     "2P승리.wav"}
+    {"game_start", "게임시작.wav", "게임시작.wav"},
+    {"correct", "정답.wav", "정답.wav"},
+    {"timeout", "시간초과.wav", "시간초과.wav"},
+    {"pause", "일시정지.wav", "일시정지.wav"},
+    {"win_1p", "1P승리.wav", "1P승리.wav"},
+    {"win_2p", "2P승리.wav", "2P승리.wav"}
 };
 
 static const int SOUND_COUNT = sizeof(SOUND_TABLE) / sizeof(SOUND_TABLE[0]);
@@ -52,6 +53,9 @@ static bool sound_path(const char *id, char *path, size_t size) {
     for (int i = 0; i < SOUND_COUNT; i++) {
         if (strcmp(id, SOUND_TABLE[i].id) == 0) {
             int n = snprintf(path, size, "%s/%s", sound_dir, SOUND_TABLE[i].filename);
+            if (n > 0 && (size_t)n < size && access(path, R_OK) == 0) return true;
+            // macOS와 Linux 사이에서 한글 파일명 정규화가 달라질 수 있다.
+            n = snprintf(path, size, "%s/%s", sound_dir, SOUND_TABLE[i].composed_filename);
             return n > 0 && (size_t)n < size && access(path, R_OK) == 0;
         }
     }

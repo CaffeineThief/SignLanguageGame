@@ -48,8 +48,7 @@ PWM 경로·서보 범위는 테스트 코드 값을 사용하며, 이 저장소
 sudo apt install build-essential libjson-c-dev alsa-utils fonts-nanum
 ```
 
-`audio/`에는 저장소에 포함된 실제 한글 파일명을 그대로 사용한다. Linux로 옮길 때 파일명의
-유니코드 정규화를 바꾸지 않는다. 음원 경로와 `aplay` 실패는 오류로 처리한다.
+`audio/`의 한글 파일명은 분해형(NFD)과 완성형(NFC)을 모두 지원한다. 음원 경로와 `aplay` 실패는 오류로 처리한다.
 
 카메라에는 기존 Python 가상환경과 다음 **외부 학습 산출물**이 필요하다.
 

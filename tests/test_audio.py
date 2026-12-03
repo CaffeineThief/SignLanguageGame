@@ -6,6 +6,7 @@ import sys
 import tempfile
 import time
 import unittest
+import unicodedata
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -79,6 +80,17 @@ class AudioTest(unittest.TestCase):
         self.assertEqual(self.wait_status(), -1)
         self.assertFalse(self.lib.audio_controller_play(b'unknown'))
         self.assertFalse(self.lib.audio_controller_init(os.fsencode(self.directory)))
+
+    def test_composed_korean_filenames(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            for source in (ROOT / 'audio').glob('*.wav'):
+                (folder / unicodedata.normalize('NFC', source.name)).touch()
+            self.assertTrue(self.lib.audio_controller_init(os.fsencode(folder)))
+            self.assertTrue(self.lib.audio_controller_play_quiz('ㄱ'.encode()))
+            self.assertEqual(self.wait_status(), 0)
+            for filename in (self.directory / 'args').read_text().splitlines()[1:]:
+                self.assertTrue(Path(filename).is_file())
 
     def test_stop_reaps_child(self):
         os.environ['AUDIO_TEST_MODE'] = 'wait'

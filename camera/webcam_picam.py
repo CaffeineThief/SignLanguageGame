@@ -34,7 +34,6 @@ def main():
     def stop_camera(signum, frame):
         raise KeyboardInterrupt
 
-    signal.signal(signal.SIGTERM, stop_camera)
     base = Path(__file__).resolve().parent
     parser = argparse.ArgumentParser(description='터미널 수어 인식 클라이언트 (Ctrl+C: 종료)')
     parser.add_argument('--model', type=Path,
@@ -57,6 +56,7 @@ def main():
     if inputs['dtype'] != np.float32 or outputs['shape'][-1] != len(ACTIONS):
         raise ValueError('float32 입력과 31개 자모 출력 모델이 필요합니다.')
 
+    signal.signal(signal.SIGTERM, stop_camera)
     client = SocketClient(timeout=1.0)
     picam2 = None
     landmarker = None
