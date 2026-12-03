@@ -1,0 +1,14 @@
+.DS_Store
+__pycache__/
+*.py[cod]
+*.o
+.venv/
+/sign-game
+
+/hardware_tests/Button/button_test
+/camera/camera_test
+/hardware_tests/LED/rgb_led_test
+/hardware_tests/LED/segment_led_test
+/hardware_tests/Servo/servo_test
+/hardware_tests/Servo/servo_hw_test
+/hardware_tests/all_in_one_test_without_cam
