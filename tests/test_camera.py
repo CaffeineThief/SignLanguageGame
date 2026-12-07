@@ -18,16 +18,6 @@ class CameraTest(unittest.TestCase):
         self.assertEqual(camera.adjust_brightness(0, 4), 4)
         self.assertEqual(camera.adjust_brightness(255, -2), -2)
 
-    def test_player_regions_do_not_overlap(self):
-        for width in (640, 641):
-            left = camera.roi_bounds(width, 0)
-            right = camera.roi_bounds(width, 1)
-            self.assertEqual(left[0], 0)
-            self.assertEqual(left[1], right[0])
-            self.assertEqual(right[1], width)
-        with self.assertRaises(ValueError):
-            camera.roi_bounds(640, 2)
-
     def test_capture_clock_conversion_after_suspend(self):
         # 부팅 시계에는 절전 10초가 포함되고 monotonic에는 포함되지 않는 경우.
         self.assertEqual(camera.sensor_time_ms(25_000_000_000, 30_000_000_000,

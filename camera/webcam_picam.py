@@ -13,12 +13,6 @@ ACTIONS = [
 ]
 
 
-def roi_bounds(width, player):
-    if player not in (0, 1):
-        raise ValueError('플레이어는 0 또는 1이어야 합니다.')
-    return (0, width // 2) if player == 0 else (width // 2, width)
-
-
 def sensor_time_ms(sensor_ns, boot_ns, mono_ns):
     return (sensor_ns - boot_ns + mono_ns) // 1_000_000
 
@@ -115,31 +109,32 @@ def main():
             captured_ms = sensor_time_ms(sensor_ns, boot_ns, mono_ns)
             img = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
             frame_count += 1
-            if preview_server is not None and frame_count % 4 == 0:
-                preview_frame = frame.copy()
-                height, width = preview_frame.shape[:2]
-                cv2.line(preview_frame, (width // 2, 0), (width // 2, height - 1), (255, 255, 255), 1)
-                if state['active']:
-                    left, right = roi_bounds(width, state['player'])
-                    cv2.rectangle(preview_frame, (left, 0), (right - 1, height - 1), (0, 255, 0), 3)
-                ok, jpeg = cv2.imencode('.jpg', preview_frame)
-                if ok:
-                    preview_handler.frame = jpeg.tobytes()
             if frame_count % 5 == 0:
                 mean = float(np.mean(cv2.cvtColor(img, cv2.COLOR_RGB2GRAY)))
                 new_ev = adjust_brightness(mean, ev_value)
                 if new_ev != ev_value:
                     ev_value = new_ev
                     picam2.set_controls({'ExposureValue': ev_value})
-            if not state['active'] or not state['start_ms'] <= captured_ms < state['deadline_ms']:
+            can_answer = state['active'] and state['start_ms'] <= captured_ms < state['deadline_ms']
+            show_frame = preview_server is not None and frame_count % 4 == 0
+            if not can_answer and not show_frame:
                 continue
 
-            height, width = img.shape[:2]
-            left, right = roi_bounds(width, state['player'])
-            crop = np.ascontiguousarray(img[:, left:right])
             timestamp_ms = max(timestamp_ms + 1, captured_ms)
             result = landmarker.detect_for_video(
-                mp.Image(image_format=mp.ImageFormat.SRGB, data=crop), timestamp_ms)
+                mp.Image(image_format=mp.ImageFormat.SRGB, data=img), timestamp_ms)
+            if show_frame:
+                preview_frame = frame.copy()
+                height, width = preview_frame.shape[:2]
+                for hand in result.hand_landmarks:
+                    for lm in hand:
+                        point = (int(lm.x * width), int(lm.y * height))
+                        cv2.circle(preview_frame, point, 4, (0, 255, 0), -1)
+                ok, jpeg = cv2.imencode('.jpg', preview_frame)
+                if ok:
+                    preview_handler.frame = jpeg.tobytes()
+            if not can_answer:
+                continue
             if not result.hand_landmarks:
                 seq.clear()
                 action_seq.clear()
@@ -147,8 +142,7 @@ def main():
                 continue
             joint = np.zeros((42, 2))
             for j, lm in enumerate(result.hand_landmarks[0]):
-                # 학습 전처리와 같은 전체 영상 좌표 비율을 사용한다.
-                joint[j] = [(left + lm.x * (right - left)) / width, lm.y]
+                joint[j] = [lm.x, lm.y]
             vector, angle_label = Vector_Normalization(joint)
             seq.append((np.concatenate([vector.flatten(), angle_label.flatten()]), captured_ms))
             if len(seq) < 10:
