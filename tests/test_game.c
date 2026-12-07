@@ -75,6 +75,15 @@ static void buttonEdge(int index, int value) {
 }
 
 int main(void) {
+    resetGame();
+    buttonEdge(0, 0);
+    fakeNow += LONG_PRESS_MS; readButtons();
+    assert(gameState == IDLE && audioStatus == 0);
+    buttonEdge(0, 1);
+    assert(gameState == IDLE && audioStatus == 0);
+    buttonEdge(0, 0); buttonEdge(0, 1);
+    assert(gameState == STARTING && audioStatus == 1);
+
     freshGame();
     int first = currentPlayer;
     assert(!judgeAnswer("오답") && score[first] == 0);

@@ -92,8 +92,11 @@ def main():
                 action_seq.clear()
                 client.reset_state()
                 context = new_context
-                print(f"[Camera] {state['player'] + 1}P / 턴 {state['turn_id']} / "
-                      f"{'인식 중' if state['active'] else '대기'}", flush=True)
+                if state['active']:
+                    print(f"[Camera] {state['player'] + 1}P / 턴 {state['turn_id']} / 인식 중",
+                          flush=True)
+                else:
+                    print("[Camera] 인식 대기", flush=True)
 
             request = picam2.capture_request()
             try:

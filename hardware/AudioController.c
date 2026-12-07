@@ -4,6 +4,7 @@
 #include <signal.h>
 #include <spawn.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -85,7 +86,9 @@ void audio_controller_stop(void) {
 
 static bool play_files(char *first, char *second) {
     audio_controller_stop();
-    char *args[] = {"aplay", "-q", first, second, NULL};
+    char *device = getenv("SIGN_GAME_AUDIO_DEVICE");
+    if (!device || !*device) device = "default";
+    char *args[] = {"aplay", "-q", "-D", device, "--", first, second, NULL};
     int error = posix_spawnp(&audio_pid, "aplay", NULL, NULL, args, environ);
     if (error != 0) {
         audio_pid = -1;

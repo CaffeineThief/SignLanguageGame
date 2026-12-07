@@ -72,7 +72,6 @@ void resetGame(void) {
     gameState = IDLE;
     remainingTime = TURN_TIME_MS;
     checkOutput(set_rgb(0, 0, 0) == 0);
-    puts("시작 대기: 초록 버튼을 누르세요.");
 }
 
 void startGame(void) {
@@ -195,8 +194,10 @@ void resumeGame(void) {
 
 void handleButton(int button, bool longPress) {
     if (button == 0) {
-        if (longPress) resetGame();
-        else if (gameState == PAUSED) resumeGame();
+        if (longPress) {
+            resetGame();
+            puts("시작 대기: 초록 버튼을 누르세요.");
+        } else if (gameState == PAUSED) resumeGame();
         else if (gameState == IDLE || gameState == FINISHED) startGame();
         else pauseGame();
     } else if (button == 1 && (gameState == PLAYING || gameState == ASKING)) {
@@ -208,9 +209,9 @@ void handleButton(int button, bool longPress) {
 }
 
 void readButtons(void) {
-    static int rawBefore[3] = {1, 1, 1};
-    static int stable[3] = {1, 1, 1};
-    static bool longHandled[3] = {false, false, false};
+    static int rawBefore[3] = {-1, -1, -1};
+    static int stable[3] = {-1, -1, -1};
+    static bool longHandled[3] = {true, true, true};
     static long long changedAt[3] = {0}, pressedAt[3] = {0};
     long long now = currentTime();
     // 비상정지 버튼부터 검사한다.
@@ -225,7 +226,14 @@ void readButtons(void) {
             changedAt[button] = now;
         }
         if (raw != stable[button] && now - changedAt[button] >= DEBOUNCE_MS) {
+            bool initial = stable[button] == -1;
             stable[button] = raw;
+            // 실행할 때 이미 눌려 있던 버튼은 떼어도 동작하지 않는다.
+            if (initial) {
+                if (button == 0 && raw == 0)
+                    puts("시작 버튼이 눌림 상태입니다. 뗀 뒤 다시 누르세요.");
+                continue;
+            }
             if (raw == 0) {
                 pressedAt[button] = now;
                 longHandled[button] = false;
@@ -291,6 +299,7 @@ int main(void) {
         return 1;
     }
     resetGame();
+    puts("시작 대기: 초록 버튼을 누르세요.");
     while (running) {
         readButtons();
         if (!running) break;

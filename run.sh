@@ -24,6 +24,8 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+# 카드 번호는 USB 장치 연결 순서에 따라 달라질 수 있다.
+export SIGN_GAME_AUDIO_DEVICE="${SIGN_GAME_AUDIO_DEVICE:-plughw:CARD=Device,DEV=0}"
 ./sign-game &
 game_pid=$!
 "$python" -u camera/webcam_picam.py &

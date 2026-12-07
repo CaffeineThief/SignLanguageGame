@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class LauncherTest(unittest.TestCase):
-    def check_shutdown(self, first):
+    def check_shutdown(self, first, audio_device=None):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             shutil.copy(ROOT / 'run.sh', root / 'run.sh')
@@ -21,12 +21,17 @@ class LauncherTest(unittest.TestCase):
             for name, path in [('game', root / 'sign-game'),
                                ('camera', root / '.venv/bin/python3')]:
                 path.write_text('#!/bin/sh\n'
+                                f'printf "%s\\n" "$SIGN_GAME_AUDIO_DEVICE" > {name}.audio\n'
                                 f'echo $$ > {name}.pid\n'
                                 f"trap 'echo stopped > {name}.stopped; exit 0' TERM\n"
                                 'while :; do sleep 0.1; done\n')
                 path.chmod(0o755)
             (root / 'make').chmod(0o755)
             env = dict(os.environ, PATH=str(root) + os.pathsep + os.environ['PATH'])
+            if audio_device is None:
+                env.pop('SIGN_GAME_AUDIO_DEVICE', None)
+            else:
+                env['SIGN_GAME_AUDIO_DEVICE'] = audio_device
             process = subprocess.Popen(['sh', str(root / 'run.sh')], env=env,
                                        start_new_session=True)
             try:
@@ -41,6 +46,8 @@ class LauncherTest(unittest.TestCase):
                     os.kill(int((root / f'{first}.pid').read_text()), signal.SIGTERM)
                 code = process.wait(timeout=5)
                 self.assertEqual(code, 130 if first == 'interrupt' else 0)
+                self.assertEqual((root / 'game.audio').read_text().strip(),
+                                 audio_device or 'plughw:CARD=Device,DEV=0')
                 for name in ('game', 'camera'):
                     self.assertTrue((root / f'{name}.stopped').exists())
             finally:
@@ -49,7 +56,7 @@ class LauncherTest(unittest.TestCase):
                     process.wait()
 
     def test_game_exit(self):
-        self.check_shutdown('game')
+        self.check_shutdown('game', audio_device='plughw:2,0')
 
     def test_camera_exit(self):
         self.check_shutdown('camera')

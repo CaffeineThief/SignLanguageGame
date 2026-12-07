@@ -27,6 +27,7 @@
 | 빨강 / 버튼 3 | 22 | 누르면 일시정지 | 계속 누르는 동안 재개 차단 |
 
 버튼은 풀업이며 LOW가 눌림이다. 디바운싱은 30ms다. 짧은 누름은 해제 시 처리한다.
+실행 시 이미 눌려 있던 버튼은 떼었다가 새로 눌러야 한다.
 프로그램 자체 종료는 Ctrl+C이며, 오디오·소켓·PWM·점수판을 정리한다.
 
 - RGB: R=13, G=5, B=6. 답변 턴은 노랑, 일시정지는 빨강, 그 외 소등.
@@ -68,6 +69,11 @@ sudo apt install build-essential libjson-c-dev alsa-utils fonts-nanum
 ```
 
 GPIO와 PWM sysfs 권한이 필요한 경우 기존 하드웨어 테스트를 실행했던 권한 설정을 사용한다.
+`run.sh`는 기본으로 USB Audio Device(`plughw:CARD=Device,DEV=0`)에 출력하며,
+장치에 설정된 재생 볼륨을 사용한다.
+`aplay`가 출력 장치를 열지 못하면 `aplay -l`에서 연결한 장치를 확인하고,
+`aplay -D plughw:카드번호,장치번호 음원.wav`로 재생을 시험한다.
+재생이 확인된 장치를 `SIGN_GAME_AUDIO_DEVICE`에 지정할 수 있다.
 실행 스크립트가 빌드 후 C 게임과 Python 카메라를 함께 실행한다.
 루트의 `.venv/bin/python3`가 있으면 사용하고, 없으면 현재 환경의 `python3`를 사용한다.
 `Ctrl+C` 또는 어느 한 프로그램 종료 시 두 프로그램을 모두 정리한다.

@@ -7,6 +7,7 @@ import tempfile
 import time
 import unittest
 import unicodedata
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -70,8 +71,9 @@ class AudioTest(unittest.TestCase):
         self.assertTrue(self.lib.audio_controller_play_quiz('ㄱ'.encode()))
         self.assertEqual(self.wait_status(), 0)
         args = (self.directory / 'args').read_text().splitlines()
-        self.assertEqual(len(args), 3)
-        for filename in args[1:]:
+        self.assertEqual(args[:4], ['-q', '-D', os.environ.get('SIGN_GAME_AUDIO_DEVICE') or 'default', '--'])
+        self.assertEqual(len(args), 6)
+        for filename in args[4:]:
             self.assertTrue(Path(filename).is_file())
 
     def test_playback_failure_and_missing_file(self):
@@ -89,8 +91,15 @@ class AudioTest(unittest.TestCase):
             self.assertTrue(self.lib.audio_controller_init(os.fsencode(folder)))
             self.assertTrue(self.lib.audio_controller_play_quiz('ㄱ'.encode()))
             self.assertEqual(self.wait_status(), 0)
-            for filename in (self.directory / 'args').read_text().splitlines()[1:]:
+            for filename in (self.directory / 'args').read_text().splitlines()[4:]:
                 self.assertTrue(Path(filename).is_file())
+
+    def test_audio_device_override(self):
+        with patch.dict(os.environ, {'SIGN_GAME_AUDIO_DEVICE': 'plughw:1,0'}):
+            self.assertTrue(self.lib.audio_controller_play(b'game_start'))
+            self.assertEqual(self.wait_status(), 0)
+        self.assertEqual((self.directory / 'args').read_text().splitlines()[1:3],
+                         ['-D', 'plughw:1,0'])
 
     def test_stop_reaps_child(self):
         os.environ['AUDIO_TEST_MODE'] = 'wait'
