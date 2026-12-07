@@ -70,7 +70,7 @@ def main():
         picam2.configure(picam2.create_preview_configuration(
             main={'format': 'RGB888', 'size': (640, 480)}))
         picam2.start()
-        ev_value = 0.0
+        ev_value = 1.0
         picam2.set_controls({'AeEnable': True, 'ExposureValue': ev_value})
         seq = deque(maxlen=10)
         action_seq = deque(maxlen=3)
