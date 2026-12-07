@@ -22,6 +22,7 @@ class LauncherTest(unittest.TestCase):
                                ('camera', root / '.venv/bin/python3')]:
                 path.write_text('#!/bin/sh\n'
                                 f'printf "%s\\n" "$SIGN_GAME_AUDIO_DEVICE" > {name}.audio\n'
+                                f'printf "%s\\n" "$@" > {name}.args\n'
                                 f'echo $$ > {name}.pid\n'
                                 f"trap 'echo stopped > {name}.stopped; exit 0' TERM\n"
                                 'while :; do sleep 0.1; done\n')
@@ -32,7 +33,7 @@ class LauncherTest(unittest.TestCase):
                 env.pop('SIGN_GAME_AUDIO_DEVICE', None)
             else:
                 env['SIGN_GAME_AUDIO_DEVICE'] = audio_device
-            process = subprocess.Popen(['sh', str(root / 'run.sh')], env=env,
+            process = subprocess.Popen(['sh', str(root / 'run.sh'), '--preview'], env=env,
                                        start_new_session=True)
             try:
                 deadline = time.monotonic() + 5
@@ -48,6 +49,8 @@ class LauncherTest(unittest.TestCase):
                 self.assertEqual(code, 130 if first == 'interrupt' else 0)
                 self.assertEqual((root / 'game.audio').read_text().strip(),
                                  audio_device or 'plughw:CARD=Device,DEV=0')
+                self.assertEqual((root / 'camera.args').read_text().splitlines(),
+                                 ['-u', 'camera/webcam_picam.py', '--preview'])
                 for name in ('game', 'camera'):
                     self.assertTrue((root / f'{name}.stopped').exists())
             finally:

@@ -28,7 +28,7 @@ trap 'exit 143' TERM
 export SIGN_GAME_AUDIO_DEVICE="${SIGN_GAME_AUDIO_DEVICE:-plughw:CARD=Device,DEV=0}"
 ./sign-game &
 game_pid=$!
-"$python" -u camera/webcam_picam.py &
+"$python" -u camera/webcam_picam.py "$@" &
 camera_pid=$!
 
 # 어느 한쪽이 종료되면 다른 프로세스도 정리한다.

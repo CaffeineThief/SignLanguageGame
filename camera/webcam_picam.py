@@ -38,6 +38,7 @@ def main():
     parser = argparse.ArgumentParser(description='터미널 수어 인식 클라이언트 (Ctrl+C: 종료)')
     parser.add_argument('--model', type=Path,
                         default=base.parent / 'models/multi_hand_gesture_classifier.tflite')
+    parser.add_argument('--preview', action='store_true', help='SSH로 보는 브라우저 미리보기 (8080번)')
     args = parser.parse_args()
 
     import cv2
@@ -60,7 +61,12 @@ def main():
     client = SocketClient(timeout=1.0)
     picam2 = None
     landmarker = None
+    preview_server = None
     try:
+        if args.preview:
+            from preview import start_preview
+            preview_server, preview_handler = start_preview(8080)
+            print('[Camera] 미리보기: 127.0.0.1:8080 (SSH 터널)', flush=True)
         options = vision.HandLandmarkerOptions(
             base_options=mp_python.BaseOptions(model_asset_path=str(base.parent / 'models/hand_landmarker.task')),
             running_mode=vision.RunningMode.VIDEO, num_hands=1,
@@ -109,6 +115,16 @@ def main():
             captured_ms = sensor_time_ms(sensor_ns, boot_ns, mono_ns)
             img = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
             frame_count += 1
+            if preview_server is not None and frame_count % 4 == 0:
+                preview_frame = frame.copy()
+                height, width = preview_frame.shape[:2]
+                cv2.line(preview_frame, (width // 2, 0), (width // 2, height - 1), (255, 255, 255), 1)
+                if state['active']:
+                    left, right = roi_bounds(width, state['player'])
+                    cv2.rectangle(preview_frame, (left, 0), (right - 1, height - 1), (0, 255, 0), 3)
+                ok, jpeg = cv2.imencode('.jpg', preview_frame)
+                if ok:
+                    preview_handler.frame = jpeg.tobytes()
             if frame_count % 5 == 0:
                 mean = float(np.mean(cv2.cvtColor(img, cv2.COLOR_RGB2GRAY)))
                 new_ev = adjust_brightness(mean, ev_value)
@@ -158,6 +174,9 @@ def main():
     except KeyboardInterrupt:
         print('\n[Camera] 종료', flush=True)
     finally:
+        if preview_server is not None:
+            preview_server.shutdown()
+            preview_server.server_close()
         client.close()
         if picam2 is not None:
             picam2.close()
