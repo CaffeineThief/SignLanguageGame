@@ -21,11 +21,14 @@ static AIResult incoming;
 static long long publishedId;
 static bool publishedActive;
 static int lastRed, lastGreen;
+static int servoStatus, servoTarget;
 
 int setup_hardware(void) { return 0; }
 int read_button(int i) { return rawButtons[i]; }
 int set_rgb(int r, int g, int b) { (void)b; lastRed = r; lastGreen = g; return 0; }
-int point_player(int p) { assert(p == 0 || p == 1); return 0; }
+int point_player(int p) { assert(p == 0 || p == 1); servoTarget = p; return 0; }
+void center_servo(void) { servoTarget = -1; }
+int update_servo(long long now) { assert(now == fakeNow); return servoStatus; }
 int display_scores(int a, int b, bool visible, long long now) {
     (void)a; (void)b; (void)visible; (void)now; return 0;
 }
@@ -52,6 +55,7 @@ static void finishAudio(void) { audioStatus = 0; updateGame(); }
 static void freshGame(void) {
     fakeNow += 100000;
     connected = true; running = 1; exitStatus = 0;
+    servoStatus = 0;
     resetGame(); startGame();
     assert(gameState == STARTING);
     finishAudio();
@@ -83,6 +87,16 @@ int main(void) {
     assert(gameState == IDLE && audioStatus == 0);
     buttonEdge(0, 0); buttonEdge(0, 1);
     assert(gameState == STARTING && audioStatus == 1);
+    assert(servoTarget == -1);
+    finishAudio();
+    assert(gameState == ASKING && servoTarget == currentPlayer);
+    servoStatus = 1;
+    finishAudio();
+    assert(gameState == ASKING && !publishedActive);
+    fakeNow += 500;
+    servoStatus = 0;
+    updateGame();
+    assert(gameState == PLAYING && turnDeadline == fakeNow + TURN_TIME_MS);
 
     freshGame();
     int first = currentPlayer;
@@ -167,6 +181,7 @@ int main(void) {
     buttonEdge(0, 0);
     fakeNow += LONG_PRESS_MS; readButtons();
     assert(gameState == IDLE && score[0] == 0 && score[1] == 0);
+    assert(servoTarget == -1);
     buttonEdge(0, 1);
     assert(gameState == IDLE); // 길게 누른 뒤 해제 시 시작하지 않는다.
 

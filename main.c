@@ -64,6 +64,7 @@ void disableRecognition(void) {
 void resetGame(void) {
     disableRecognition();
     audio_controller_stop();
+    center_servo();
     score[0] = score[1] = 0;
     completedTurns = 0;
     deuce = false;
@@ -251,8 +252,9 @@ void readButtons(void) {
 }
 
 void updateGame(void) {
+    int servoStatus = update_servo(currentTime());
     int audioStatus = audio_controller_status();
-    if (audioStatus < 0) {
+    if (servoStatus < 0 || audioStatus < 0) {
         checkOutput(false);
         return;
     }
@@ -262,8 +264,8 @@ void updateGame(void) {
         pauseGame();
         return;
     }
-    if (gameState == STARTING && audioStatus == 0) askQuestion();
-    else if (gameState == ASKING && audioStatus == 0) beginAnswer();
+    if (gameState == STARTING && audioStatus == 0 && servoStatus == 0) askQuestion();
+    else if (gameState == ASKING && audioStatus == 0 && servoStatus == 0) beginAnswer();
     else if (gameState == FEEDBACK && audioStatus == 0) {
         if (isGameFinished()) showResult();
         else {

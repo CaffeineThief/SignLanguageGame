@@ -42,6 +42,8 @@
 #define SERVO_LEFT_US 1000
 #define SERVO_CENTER_US 1500
 #define SERVO_RIGHT_US 2000
+#define SERVO_STEP_US 20
+#define SERVO_STEP_MS 20
 
 static const int button_pins[BUTTON_COUNT] = {
     BUTTON1_PIN,
@@ -58,6 +60,9 @@ static int gpio_handle = -1;
 static int rgb_initialized = 0;
 static int servo_pwm_exported_by_us = 0;
 static int servo_pwm_active = 0;
+static int servo_pulse_us = SERVO_CENTER_US;
+static int servo_target_us = SERVO_CENTER_US;
+static long long servo_next_step_ms = 0;
 
 static int setup_gpio(void)
 {
@@ -272,7 +277,11 @@ static int setup_servo_pwm(void)
     if (set_servo_pwm_value("enable", "1") < 0) {
         return -1;
     }
-    printf("Servo HardPWM enabled on BCM GPIO %d\n", SERVO_PIN);
+    servo_pulse_us = SERVO_CENTER_US;
+    servo_target_us = SERVO_CENTER_US;
+    servo_next_step_ms = 0;
+    printf("Servo HardPWM enabled on BCM GPIO %d (center: %d us)\n",
+           SERVO_PIN, SERVO_CENTER_US);
     return 0;
 }
 
@@ -293,8 +302,21 @@ static int set_servo(int pulse_width_us)
                 pulse_width_us);
         return -1;
     }
-    printf("Servo HardPWM pulse: %d us\n", pulse_width_us);
     return 0;
+}
+
+int update_servo(long long now_ms)
+{
+    if (servo_pulse_us == servo_target_us) return 0;
+    if (now_ms < servo_next_step_ms) return 1;
+
+    int step = servo_target_us - servo_pulse_us;
+    if (step > SERVO_STEP_US) step = SERVO_STEP_US;
+    if (step < -SERVO_STEP_US) step = -SERVO_STEP_US;
+    if (set_servo(servo_pulse_us + step) < 0) return -1;
+    servo_pulse_us += step;
+    servo_next_step_ms = now_ms + SERVO_STEP_MS;
+    return servo_pulse_us != servo_target_us;
 }
 
 void cleanup_hardware(void)
@@ -347,5 +369,11 @@ int read_button(int index)
 int point_player(int player)
 {
     if (player < 0 || player > 1) return -1;
-    return set_servo(player == 0 ? SERVO_LEFT_US : SERVO_RIGHT_US);
+    servo_target_us = player == 0 ? SERVO_LEFT_US : SERVO_RIGHT_US;
+    return 0;
+}
+
+void center_servo(void)
+{
+    servo_target_us = SERVO_CENTER_US;
 }
