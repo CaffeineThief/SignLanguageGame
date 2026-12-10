@@ -48,6 +48,11 @@ void stopProgram(int signalNumber) {
     running = 0;
 }
 
+void emergencyStop(void) {
+    puts("비상 정지: 프로그램과 하드웨어를 종료합니다.");
+    running = 0;
+}
+
 void checkOutput(bool success) {
     if (!success) {
         fputs("장치 제어 실패: 게임을 종료합니다.\n", stderr);
@@ -205,7 +210,7 @@ void handleButton(int button, bool longPress) {
         if (longPress) finishTurn(NULL);
         else checkOutput(audio_controller_play_quiz(answer));
     } else if (button == 2) {
-        pauseGame();
+        emergencyStop();
     }
 }
 
@@ -229,8 +234,12 @@ void readButtons(void) {
         if (raw != stable[button] && now - changedAt[button] >= DEBOUNCE_MS) {
             bool initial = stable[button] == -1;
             stable[button] = raw;
-            // 실행할 때 이미 눌려 있던 버튼은 떼어도 동작하지 않는다.
+            // 게임 조작 버튼은 실행 때 이미 눌려 있으면 떼어도 동작하지 않는다.
             if (initial) {
+                if (button == 2 && raw == 0) {
+                    emergencyStop();
+                    return;
+                }
                 if (button == 0 && raw == 0)
                     puts("시작 버튼이 눌림 상태입니다. 뗀 뒤 다시 누르세요.");
                 continue;
@@ -238,7 +247,10 @@ void readButtons(void) {
             if (raw == 0) {
                 pressedAt[button] = now;
                 longHandled[button] = false;
-                if (button == 2) handleButton(button, false);
+                if (button == 2) {
+                    handleButton(button, false);
+                    return;
+                }
             } else if (button != 2 && !longHandled[button] && stable[2] != 0) {
                 handleButton(button, false);
             }

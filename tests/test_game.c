@@ -78,6 +78,14 @@ static void buttonEdge(int index, int value) {
     fakeNow += DEBOUNCE_MS; readButtons();
 }
 
+static void assertEmergencyStopsInState(int state) {
+    gameState = state;
+    running = 1;
+    buttonEdge(2, 0);
+    assert(!running && gameState == state);
+    buttonEdge(2, 1);
+}
+
 int main(void) {
     resetGame();
     buttonEdge(0, 0);
@@ -171,13 +179,13 @@ int main(void) {
     score[0] = 10; score[1] = 9; deuce = true;
     assert(!isGameFinished());
     score[0] = 11; assert(isGameFinished());
-    buttonEdge(2, 0);
-    assert(gameState == PAUSED);
-    buttonEdge(0, 0); buttonEdge(0, 1);
-    assert(gameState == PAUSED); // 빨강 버튼을 누른 동안 재개 금지.
-    buttonEdge(2, 1);
-    buttonEdge(0, 0); buttonEdge(0, 1);
-    assert(gameState == PLAYING);
+    assertEmergencyStopsInState(PLAYING);
+    assertEmergencyStopsInState(PAUSED);
+    assertEmergencyStopsInState(FINISHED);
+    assertEmergencyStopsInState(IDLE);
+
+    running = 1;
+    freshGame();
     buttonEdge(0, 0);
     fakeNow += LONG_PRESS_MS; readButtons();
     assert(gameState == IDLE && score[0] == 0 && score[1] == 0);
