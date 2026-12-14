@@ -20,12 +20,12 @@ static int audioStatus = 0, rawButtons[3] = {1, 1, 1};
 static AIResult incoming;
 static long long publishedId;
 static bool publishedActive;
-static int lastRed, lastGreen;
+static int lastRed, lastGreen, lastBlue;
 static int servoStatus, servoTarget;
 
 int setup_hardware(void) { return 0; }
 int read_button(int i) { return rawButtons[i]; }
-int set_rgb(int r, int g, int b) { (void)b; lastRed = r; lastGreen = g; return 0; }
+int set_rgb(int r, int g, int b) { lastRed = r; lastGreen = g; lastBlue = b; return 0; }
 int point_player(int p) { assert(p == 0 || p == 1); servoTarget = p; return 0; }
 void center_servo(void) { servoTarget = -1; }
 int update_servo(long long now) { assert(now == fakeNow); return servoStatus; }
@@ -51,7 +51,12 @@ bool ai_client_pop_result(AIResult *out) {
     *out = incoming; pending = false; return true;
 }
 
-static void finishAudio(void) { audioStatus = 0; updateGame(); }
+static void finishAudio(void) {
+    audioStatus = 0;
+    if (gameState == FEEDBACK && correctFeedback)
+        fakeNow = correctFeedbackAt + GREEN_FEEDBACK_MIN_MS;
+    updateGame();
+}
 static void freshGame(void) {
     fakeNow += 100000;
     connected = true; running = 1; exitStatus = 0;
@@ -117,6 +122,9 @@ int main(void) {
     assert(score[first] == 0);
     deliver(turnId, fakeNow, fakeNow);
     assert(score[first] == 1 && completedTurns == 1 && !publishedActive);
+    assert(correctFeedback);
+    updateStatusLed();
+    assert(lastRed == 0 && lastGreen == 100 && lastBlue == 0);
     assert(!judgeAnswer(answer));
     finishAudio();
     assert(currentPlayer == 1 - first && gameState == ASKING);
@@ -131,7 +139,8 @@ int main(void) {
     long long oldId = turnId;
     pauseGame();
     assert(gameState == PAUSED && remainingTime == 11000 && !publishedActive);
-    assert(lastRed == 100 && lastGreen == 0);
+    updateStatusLed();
+    assert(lastRed == 25 && lastGreen == 25 && lastBlue == 25);
     fakeNow += 60000;
     resumeGame();
     assert(gameState == PLAYING && turnDeadline == fakeNow + 11000 && turnId != oldId);
@@ -192,6 +201,45 @@ int main(void) {
     assert(servoTarget == -1);
     buttonEdge(0, 1);
     assert(gameState == IDLE); // 길게 누른 뒤 해제 시 시작하지 않는다.
+
+    connected = false;
+    gameState = IDLE;
+    correctFeedback = false;
+    updateStatusLed();
+    assert(lastRed == 100 && lastGreen == 0 && lastBlue == 0);
+    connected = true;
+    updateStatusLed();
+    assert(lastRed == 100 && lastGreen == 100 && lastBlue == 0);
+
+    gameState = PLAYING;
+    fakeNow = 200000;
+    updateStatusLed();
+    assert(lastRed == 100 && lastGreen == 45 && lastBlue == 0);
+    fakeNow += ORANGE_BLINK_PERIOD_MS / 2;
+    updateStatusLed();
+    assert(lastRed == 100 && lastGreen == 0 && lastBlue == 0);
+
+    gameState = PAUSED;
+    updateStatusLed();
+    assert(lastRed == 25 && lastGreen == 25 && lastBlue == 25);
+
+    gameState = FEEDBACK;
+    correctFeedback = true;
+    correctFeedbackAt = fakeNow;
+    updateStatusLed();
+    assert(lastRed == 0 && lastGreen == 100 && lastBlue == 0);
+    fakeNow += GREEN_FLASH_MS;
+    updateStatusLed();
+    assert(lastGreen == 0);
+    fakeNow += GREEN_FLASH_MS;
+    updateStatusLed();
+    assert(lastGreen == 100);
+    fakeNow += GREEN_FLASH_MS;
+    updateStatusLed();
+    assert(lastGreen == 0);
+    fakeNow = correctFeedbackAt + GREEN_FLASH_DURATION_MS;
+    updateStatusLed();
+    assert(lastRed == 0 && lastGreen == 100 && lastBlue == 0);
 
     freshGame();
     audioStatus = -1; updateGame();

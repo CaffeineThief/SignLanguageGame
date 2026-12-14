@@ -14,6 +14,12 @@
 #define WIN_SCORE 5
 #define DEBOUNCE_MS 30
 #define LONG_PRESS_MS 1000
+#define ORANGE_BLINK_PERIOD_MS 1000
+#define GREEN_FLASH_MS 180
+#define GREEN_FLASH_COUNT 2
+#define GREEN_FLASH_DURATION_MS (2 * GREEN_FLASH_COUNT * GREEN_FLASH_MS)
+#define GREEN_SOLID_HOLD_MS 500
+#define GREEN_FEEDBACK_MIN_MS (GREEN_FLASH_DURATION_MS + GREEN_SOLID_HOLD_MS)
 
 enum GameState { IDLE, STARTING, ASKING, PLAYING, FEEDBACK, PAUSED, FINISHED };
 int gameState = IDLE;
@@ -23,8 +29,13 @@ int score[2] = {0, 0};
 int completedTurns = 0;
 bool turnFinished = true;
 bool deuce = false;
+bool correctFeedback = false;
 int exitStatus = 0;
 volatile sig_atomic_t running = 1;
+long long correctFeedbackAt = 0;
+static int displayedRed = -1;
+static int displayedGreen = -1;
+static int displayedBlue = -1;
 
 const char *answer = NULL;
 const char *questions[] = {
@@ -61,6 +72,40 @@ void checkOutput(bool success) {
     }
 }
 
+void updateStatusLed(void) {
+    int red, green, blue;
+    long long now = currentTime();
+    if (!ai_client_is_connected()) {
+        red = 100;
+        green = blue = 0;
+    } else if (gameState == PAUSED) {
+        red = green = blue = 25;
+    } else if (correctFeedback) {
+        long long elapsed = now - correctFeedbackAt;
+        bool flashOn = elapsed < GREEN_FLASH_DURATION_MS
+            && (elapsed / GREEN_FLASH_MS) % 2 == 0;
+        red = blue = 0;
+        green = flashOn || elapsed >= GREEN_FLASH_DURATION_MS ? 100 : 0;
+    } else if (gameState == PLAYING) {
+        red = 100;
+        green = ((now / (ORANGE_BLINK_PERIOD_MS / 2)) % 2 == 0) ? 45 : 0;
+        blue = 0;
+    } else {
+        red = green = 100;
+        blue = 0;
+    }
+
+    if (red != displayedRed || green != displayedGreen || blue != displayedBlue) {
+        bool success = set_rgb(red, green, blue) == 0;
+        checkOutput(success);
+        if (success) {
+            displayedRed = red;
+            displayedGreen = green;
+            displayedBlue = blue;
+        }
+    }
+}
+
 void disableRecognition(void) {
     ++turnId;
     ai_client_set_turn(turnId, currentPlayer, false, 0, 0);
@@ -75,9 +120,9 @@ void resetGame(void) {
     deuce = false;
     answer = NULL;
     turnFinished = true;
+    correctFeedback = false;
     gameState = IDLE;
     remainingTime = TURN_TIME_MS;
-    checkOutput(set_rgb(0, 0, 0) == 0);
 }
 
 void startGame(void) {
@@ -99,10 +144,10 @@ void askQuestion(void) {
     answer = questions[index];
     turnFinished = false;
     remainingTime = TURN_TIME_MS;
+    correctFeedback = false;
     gameState = ASKING;
     disableRecognition();
     checkOutput(point_player(currentPlayer) == 0);
-    checkOutput(set_rgb(100, 100, 0) == 0);
     printf("%d라운드 / %dP 문제: %s%s\n", completedTurns / 2 + 1,
            currentPlayer + 1, answer, deuce ? " (듀스)" : "");
     checkOutput(audio_controller_play_quiz(answer));
@@ -114,7 +159,6 @@ void beginAnswer(void) {
     gameState = PLAYING;
     ++turnId;
     ai_client_set_turn(turnId, currentPlayer, true, turnStart, turnDeadline);
-    checkOutput(set_rgb(100, 100, 0) == 0);
 }
 
 void finishTurn(const char *sound) {
@@ -124,7 +168,6 @@ void finishTurn(const char *sound) {
     gameState = FEEDBACK;
     disableRecognition();
     audio_controller_stop();
-    checkOutput(set_rgb(0, 0, 0) == 0);
     if (sound != NULL) checkOutput(audio_controller_play(sound));
 }
 
@@ -133,6 +176,8 @@ bool judgeAnswer(const char *label) {
         || currentTime() >= turnDeadline) return false;
     if (strcmp(label, answer) != 0) return false;
     ++score[currentPlayer];
+    correctFeedback = true;
+    correctFeedbackAt = currentTime();
     printf("정답! 1P: %d / 2P: %d\n", score[0], score[1]);
     finishTurn("correct");
     return true;
@@ -157,7 +202,6 @@ void showResult(void) {
     gameState = FINISHED;
     turnFinished = true;
     disableRecognition();
-    checkOutput(set_rgb(0, 0, 0) == 0);
     printf("최종 점수 1P: %d / 2P: %d\n", score[0], score[1]);
     if (score[0] == score[1]) {
         puts("동점");
@@ -178,7 +222,6 @@ void pauseGame(void) {
     gameState = PAUSED;
     disableRecognition();
     audio_controller_stop();
-    checkOutput(set_rgb(100, 0, 0) == 0);
     checkOutput(audio_controller_play("pause"));
     puts("일시정지: 초록 버튼으로 재개");
 }
@@ -190,10 +233,8 @@ void resumeGame(void) {
     if (gameState == PLAYING) {
         beginAnswer();
     } else if (gameState == ASKING) {
-        checkOutput(set_rgb(100, 100, 0) == 0);
         checkOutput(audio_controller_play_quiz(answer));
     } else {
-        checkOutput(set_rgb(0, 0, 0) == 0);
         if (gameState == STARTING) checkOutput(audio_controller_play("game_start"));
     }
 }
@@ -278,7 +319,9 @@ void updateGame(void) {
     }
     if (gameState == STARTING && audioStatus == 0 && servoStatus == 0) askQuestion();
     else if (gameState == ASKING && audioStatus == 0 && servoStatus == 0) beginAnswer();
-    else if (gameState == FEEDBACK && audioStatus == 0) {
+    else if (gameState == FEEDBACK && audioStatus == 0
+             && (!correctFeedback
+                 || currentTime() - correctFeedbackAt >= GREEN_FEEDBACK_MIN_MS)) {
         if (isGameFinished()) showResult();
         else {
             changeTurn();
@@ -320,6 +363,8 @@ int main(void) {
         updateGame();
         if (!running) break;
         long long now = currentTime();
+        updateStatusLed();
+        if (!running) break;
         bool visible = gameState != FINISHED || (now / 500) % 2 == 0;
         checkOutput(display_scores(score[0], score[1], visible, now) == 0);
         struct timespec delay = {0, 1000000};
