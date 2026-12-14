@@ -54,7 +54,7 @@ bool ai_client_pop_result(AIResult *out) {
 static void finishAudio(void) {
     audioStatus = 0;
     if (gameState == FEEDBACK && correctFeedback)
-        fakeNow = correctFeedbackAt + GREEN_FEEDBACK_MIN_MS;
+        fakeNow = correctFeedbackAt + CORRECT_FEEDBACK_MIN_MS;
     updateGame();
 }
 static void freshGame(void) {
@@ -124,7 +124,7 @@ int main(void) {
     assert(score[first] == 1 && completedTurns == 1 && !publishedActive);
     assert(correctFeedback);
     updateStatusLed();
-    assert(lastRed == 0 && lastGreen == 100 && lastBlue == 0);
+    assert(lastRed == 0 && lastGreen == 0 && lastBlue == 100);
     assert(!judgeAnswer(answer));
     finishAudio();
     assert(currentPlayer == 1 - first && gameState == ASKING);
@@ -214,10 +214,10 @@ int main(void) {
     gameState = PLAYING;
     fakeNow = 200000;
     updateStatusLed();
-    assert(lastRed == 100 && lastGreen == 45 && lastBlue == 0);
-    fakeNow += ORANGE_BLINK_PERIOD_MS / 2;
+    assert(lastRed == 0 && lastGreen == 100 && lastBlue == 0);
+    fakeNow += GREEN_BLINK_PERIOD_MS / 2;
     updateStatusLed();
-    assert(lastRed == 100 && lastGreen == 0 && lastBlue == 0);
+    assert(lastRed == 0 && lastGreen == 0 && lastBlue == 0);
 
     gameState = PAUSED;
     updateStatusLed();
@@ -227,19 +227,10 @@ int main(void) {
     correctFeedback = true;
     correctFeedbackAt = fakeNow;
     updateStatusLed();
-    assert(lastRed == 0 && lastGreen == 100 && lastBlue == 0);
-    fakeNow += GREEN_FLASH_MS;
+    assert(lastRed == 0 && lastGreen == 0 && lastBlue == 100);
+    fakeNow += GREEN_BLINK_PERIOD_MS / 2;
     updateStatusLed();
-    assert(lastGreen == 0);
-    fakeNow += GREEN_FLASH_MS;
-    updateStatusLed();
-    assert(lastGreen == 100);
-    fakeNow += GREEN_FLASH_MS;
-    updateStatusLed();
-    assert(lastGreen == 0);
-    fakeNow = correctFeedbackAt + GREEN_FLASH_DURATION_MS;
-    updateStatusLed();
-    assert(lastRed == 0 && lastGreen == 100 && lastBlue == 0);
+    assert(lastRed == 0 && lastGreen == 0 && lastBlue == 100);
 
     freshGame();
     audioStatus = -1; updateGame();

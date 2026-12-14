@@ -14,12 +14,8 @@
 #define WIN_SCORE 5
 #define DEBOUNCE_MS 30
 #define LONG_PRESS_MS 1000
-#define ORANGE_BLINK_PERIOD_MS 1000
-#define GREEN_FLASH_MS 180
-#define GREEN_FLASH_COUNT 2
-#define GREEN_FLASH_DURATION_MS (2 * GREEN_FLASH_COUNT * GREEN_FLASH_MS)
-#define GREEN_SOLID_HOLD_MS 500
-#define GREEN_FEEDBACK_MIN_MS (GREEN_FLASH_DURATION_MS + GREEN_SOLID_HOLD_MS)
+#define GREEN_BLINK_PERIOD_MS 1000
+#define CORRECT_FEEDBACK_MIN_MS 500
 
 enum GameState { IDLE, STARTING, ASKING, PLAYING, FEEDBACK, PAUSED, FINISHED };
 int gameState = IDLE;
@@ -81,14 +77,11 @@ void updateStatusLed(void) {
     } else if (gameState == PAUSED) {
         red = green = blue = 25;
     } else if (correctFeedback) {
-        long long elapsed = now - correctFeedbackAt;
-        bool flashOn = elapsed < GREEN_FLASH_DURATION_MS
-            && (elapsed / GREEN_FLASH_MS) % 2 == 0;
-        red = blue = 0;
-        green = flashOn || elapsed >= GREEN_FLASH_DURATION_MS ? 100 : 0;
+        red = green = 0;
+        blue = 100;
     } else if (gameState == PLAYING) {
-        red = 100;
-        green = ((now / (ORANGE_BLINK_PERIOD_MS / 2)) % 2 == 0) ? 45 : 0;
+        red = 0;
+        green = ((now / (GREEN_BLINK_PERIOD_MS / 2)) % 2 == 0) ? 100 : 0;
         blue = 0;
     } else {
         red = green = 100;
@@ -321,7 +314,7 @@ void updateGame(void) {
     else if (gameState == ASKING && audioStatus == 0 && servoStatus == 0) beginAnswer();
     else if (gameState == FEEDBACK && audioStatus == 0
              && (!correctFeedback
-                 || currentTime() - correctFeedbackAt >= GREEN_FEEDBACK_MIN_MS)) {
+                 || currentTime() - correctFeedbackAt >= CORRECT_FEEDBACK_MIN_MS)) {
         if (isGameFinished()) showResult();
         else {
             changeTurn();
