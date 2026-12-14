@@ -1,0 +1,3 @@
+. .venv/bin/activate
+cd SignLanguageGame
+sudo env PATH="$PATH" ./run.sh
