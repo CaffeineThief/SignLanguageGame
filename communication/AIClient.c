@@ -19,8 +19,11 @@ static int client_fd = -1;
 static AIResult latest_result;
 static bool has_result = false;
 static long long turn_id = 0, start_ms = 0, deadline_ms = 0, last_contact_ms = 0;
+static long long last_hand_detected_ms = 0;
 static int player = 0;
 static bool active = false;
+
+#define HAND_DETECTION_TIMEOUT_MS 1000
 
 static long long now_ms(void) {
     struct timespec ts;
@@ -36,7 +39,8 @@ static bool integer_field(struct json_object *root, const char *name, long long 
     return *out >= 0;
 }
 
-static bool read_message(const char *line, AIResult *result, bool *poll_request) {
+static bool read_message(const char *line, AIResult *result, bool *poll_request,
+                         bool *has_hand_status, bool *hand_detected) {
     struct json_tokener *tok = json_tokener_new();
     if (!tok) return false;
     json_tokener_set_flags(tok, JSON_TOKENER_STRICT | JSON_TOKENER_VALIDATE_UTF8);
@@ -50,7 +54,16 @@ static bool read_message(const char *line, AIResult *result, bool *poll_request)
         json_object_is_type(value, json_type_string) &&
         json_object_get_string_len(value) == 4 &&
         strcmp(json_object_get_string(value), "poll") == 0;
-    if (ok && !*poll_request) {
+    *has_hand_status = false;
+    *hand_detected = false;
+    if (ok && *poll_request &&
+        json_object_object_get_ex(root, "hand_detected", &value)) {
+        ok = json_object_is_type(value, json_type_boolean);
+        if (ok) {
+            *has_hand_status = true;
+            *hand_detected = json_object_get_boolean(value);
+        }
+    } else if (ok && !*poll_request) {
         ok = json_object_object_get_ex(root, "label", &value) &&
              json_object_is_type(value, json_type_string);
         if (ok) {
@@ -84,6 +97,7 @@ static void *worker_loop(void *arg) {
         }
         client_fd = fd;
         last_contact_ms = now_ms();
+        last_hand_detected_ms = 0;
         has_result = false;
         pthread_mutex_unlock(&mutex);
 
@@ -91,10 +105,14 @@ static void *worker_loop(void *arg) {
                && socket_manager_recv_line(fd, line, sizeof(line))) {
             AIResult result = {0};
             bool poll_request = false;
-            bool ok = read_message(line, &result, &poll_request);
+            bool has_hand_status = false, hand_detected = false;
+            bool ok = read_message(line, &result, &poll_request,
+                                   &has_hand_status, &hand_detected);
             pthread_mutex_lock(&mutex);
             long long now = now_ms();
             if (ok) last_contact_ms = now;
+            if (ok && poll_request && has_hand_status && active && hand_detected)
+                last_hand_detected_ms = now;
             if (ok && !poll_request) {
                 ok = active && result.turn_id == turn_id && now < deadline_ms &&
                     result.sequence_start_ms >= start_ms &&
@@ -157,6 +175,15 @@ bool ai_client_is_connected(void) {
     return connected;
 }
 
+bool ai_client_is_hand_detected(void) {
+    pthread_mutex_lock(&mutex);
+    long long now = now_ms();
+    bool detected = active && client_fd >= 0 && last_hand_detected_ms > 0 &&
+        now - last_hand_detected_ms < HAND_DETECTION_TIMEOUT_MS;
+    pthread_mutex_unlock(&mutex);
+    return detected;
+}
+
 bool ai_client_pop_result(AIResult *out) {
     if (!out) return false;
     pthread_mutex_lock(&mutex);
@@ -177,6 +204,7 @@ void ai_client_set_turn(long long id, int current_player, bool enabled,
     active = enabled;
     start_ms = start;
     deadline_ms = deadline;
+    last_hand_detected_ms = 0;
     has_result = false;
     pthread_mutex_unlock(&mutex);
 }

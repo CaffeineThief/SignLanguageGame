@@ -79,7 +79,7 @@ void updateStatusLed(void) {
     } else if (correctFeedback) {
         red = green = 0;
         blue = 100;
-    } else if (gameState == PLAYING) {
+    } else if (gameState == PLAYING && ai_client_is_hand_detected()) {
         red = 0;
         green = ((now / (GREEN_BLINK_PERIOD_MS / 2)) % 2 == 0) ? 100 : 0;
         blue = 0;

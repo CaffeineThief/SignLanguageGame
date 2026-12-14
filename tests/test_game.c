@@ -15,7 +15,7 @@ static int fakeClock(clockid_t clock, struct timespec *out) {
 #undef main
 #undef clock_gettime
 
-static bool connected = true, pending = false;
+static bool connected = true, handDetected = false, pending = false;
 static int audioStatus = 0, rawButtons[3] = {1, 1, 1};
 static AIResult incoming;
 static long long publishedId;
@@ -41,6 +41,7 @@ int audio_controller_status(void) { return audioStatus; }
 bool ai_client_start(int port) { return port > 0; }
 void ai_client_stop(void) {}
 bool ai_client_is_connected(void) { return connected; }
+bool ai_client_is_hand_detected(void) { return handDetected; }
 void ai_client_clear_label(void) { pending = false; }
 void ai_client_set_turn(long long id, int player, bool active, long long start, long long deadline) {
     (void)player; (void)start; (void)deadline;
@@ -203,6 +204,7 @@ int main(void) {
     assert(gameState == IDLE); // 길게 누른 뒤 해제 시 시작하지 않는다.
 
     connected = false;
+    handDetected = false;
     gameState = IDLE;
     correctFeedback = false;
     updateStatusLed();
@@ -214,10 +216,16 @@ int main(void) {
     gameState = PLAYING;
     fakeNow = 200000;
     updateStatusLed();
+    assert(lastRed == 100 && lastGreen == 100 && lastBlue == 0);
+    handDetected = true;
+    updateStatusLed();
     assert(lastRed == 0 && lastGreen == 100 && lastBlue == 0);
     fakeNow += GREEN_BLINK_PERIOD_MS / 2;
     updateStatusLed();
     assert(lastRed == 0 && lastGreen == 0 && lastBlue == 0);
+    handDetected = false;
+    updateStatusLed();
+    assert(lastRed == 100 && lastGreen == 100 && lastBlue == 0);
 
     gameState = PAUSED;
     updateStatusLed();

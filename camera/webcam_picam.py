@@ -77,13 +77,15 @@ def main():
         context = None
         timestamp_ms = -1
         frame_count = 0
+        hand_detected = False
         print('[Camera] 시작: 자동 밝기 ON / Ctrl+C로 종료', flush=True)
         client.connect(retry=True)
         while True:
-            state = client.poll_state()
+            state = client.poll_state(hand_detected)
             if state is None:
                 seq.clear()
                 action_seq.clear()
+                hand_detected = False
                 time.sleep(0.5)
                 continue
             new_context = (state['turn_id'], state['player'], state['active'])
@@ -91,6 +93,7 @@ def main():
                 seq.clear()
                 action_seq.clear()
                 client.reset_state()
+                hand_detected = False
                 context = new_context
                 if state['active']:
                     print(f"[Camera] {state['player'] + 1}P / 턴 {state['turn_id']} / 인식 중",
@@ -118,6 +121,7 @@ def main():
             can_answer = state['active'] and state['start_ms'] <= captured_ms < state['deadline_ms']
             show_frame = preview_server is not None and frame_count % 4 == 0
             if not can_answer and not show_frame:
+                hand_detected = False
                 continue
 
             timestamp_ms = max(timestamp_ms + 1, captured_ms)
@@ -134,7 +138,9 @@ def main():
                 if ok:
                     preview_handler.frame = jpeg.tobytes()
             if not can_answer:
+                hand_detected = False
                 continue
+            hand_detected = bool(result.hand_landmarks)
             if not result.hand_landmarks:
                 seq.clear()
                 action_seq.clear()

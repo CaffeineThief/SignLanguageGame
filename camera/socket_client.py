@@ -59,10 +59,12 @@ class SocketClient:
             self.close()
             return None
 
-    def poll_state(self) -> Optional[dict]:
+    def poll_state(self, hand_detected=False) -> Optional[dict]:
+        if type(hand_detected) is not bool:
+            raise ValueError("hand_detected는 bool이어야 합니다.")
         if self.sock is None and not self.connect(retry=False):
             return None
-        return self._exchange({"type": "poll"})
+        return self._exchange({"type": "poll", "hand_detected": hand_detected})
 
     def send_label(self, label: str, turn_id=None, captured_ms=None,
                    sequence_start_ms=None) -> Optional[dict]:

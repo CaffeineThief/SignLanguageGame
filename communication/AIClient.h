@@ -13,6 +13,7 @@ typedef struct {
 bool ai_client_start(int port);
 void ai_client_stop(void);
 bool ai_client_is_connected(void);
+bool ai_client_is_hand_detected(void);
 bool ai_client_pop_result(AIResult *out);
 void ai_client_set_turn(long long id, int player, bool active,
                         long long start_ms, long long deadline_ms);

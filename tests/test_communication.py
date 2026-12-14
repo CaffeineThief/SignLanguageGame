@@ -44,6 +44,7 @@ class CommunicationTest(unittest.TestCase):
                                              ctypes.c_longlong, ctypes.c_longlong]
         cls.lib.ai_client_set_turn.restype = None
         cls.lib.ai_client_is_connected.restype = ctypes.c_bool
+        cls.lib.ai_client_is_hand_detected.restype = ctypes.c_bool
         cls.lib.ai_client_stop.restype = None
         cls.lib.ai_client_clear_label.restype = None
 
@@ -137,6 +138,16 @@ class CommunicationTest(unittest.TestCase):
         self.lib.ai_client_set_turn(9, 0, True, self.start - 1000, self.start)
         self.assertFalse(self.client.poll_state()["active"])
         self.assertIsNone(self.client.send_label("ㄴ"))
+
+    def test_hand_detection_status_and_expiration(self):
+        self.assertFalse(self.lib.ai_client_is_hand_detected())
+        self.assertTrue(self.client.poll_state(hand_detected=True)["ok"])
+        self.assertTrue(self.lib.ai_client_is_hand_detected())
+        self.assertTrue(self.client.poll_state(hand_detected=False)["ok"])
+        self.assertTrue(self.lib.ai_client_is_hand_detected())
+        self.assertFalse(self.raw(b'{"type":"poll","hand_detected":"yes"}\n'))
+        time.sleep(1.05)
+        self.assertFalse(self.lib.ai_client_is_hand_detected())
 
     def test_stop_during_partial_message_and_restart(self):
         self.assertEqual(self.client.send_label("ㄴ")["ok"], True)
