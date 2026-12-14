@@ -38,9 +38,9 @@
 #define SERVO_PWM_CHANNEL 2
 #define SERVO_PWM_PATH SERVO_PWM_CHIP "/pwm2"
 #define SERVO_PWM_PERIOD_NS 20000000UL
-#define SERVO_LEFT_US 1000
-#define SERVO_CENTER_US 1500
-#define SERVO_RIGHT_US 2000
+#define SERVO_LEFT_US 1600
+#define SERVO_CENTER_US 1900
+#define SERVO_RIGHT_US 2100
 
 static const int button_pins[BUTTON_COUNT] = {
     BUTTON1_PIN,
@@ -391,7 +391,7 @@ int main(void)
             }
         }
 
-        if (display_scores(counter % 10, (counter + 1) % 10) < 0) {
+        if (display_scores(8, 8) < 0) {
             running = 0;
             break;
         }
