@@ -10,7 +10,7 @@
 #include "communication/AIClient.h"
 
 #define TURN_TIME_MS 15000
-#define MAX_ROUNDS 15
+#define MAX_ROUNDS 20
 #define WIN_SCORE 5
 #define DEBOUNCE_MS 30
 #define LONG_PRESS_MS 1000
@@ -24,7 +24,6 @@ int currentPlayer = 0;
 int score[2] = {0, 0};
 int completedTurns = 0;
 bool turnFinished = true;
-bool deuce = false;
 bool correctFeedback = false;
 int exitStatus = 0;
 volatile sig_atomic_t running = 1;
@@ -110,7 +109,6 @@ void resetGame(void) {
     center_servo();
     score[0] = score[1] = 0;
     completedTurns = 0;
-    deuce = false;
     answer = NULL;
     turnFinished = true;
     correctFeedback = false;
@@ -141,8 +139,8 @@ void askQuestion(void) {
     gameState = ASKING;
     disableRecognition();
     checkOutput(point_player(currentPlayer) == 0);
-    printf("%d라운드 / %dP 문제: %s%s\n", completedTurns / 2 + 1,
-           currentPlayer + 1, answer, deuce ? " (듀스)" : "");
+    printf("%d라운드 / %dP 문제: %s\n", completedTurns + 1,
+           currentPlayer + 1, answer);
     checkOutput(audio_controller_play_quiz(answer));
 }
 
@@ -181,14 +179,8 @@ void changeTurn(void) {
 }
 
 bool isGameFinished(void) {
-    if (deuce) return abs(score[0] - score[1]) >= 2;
-    if (score[0] >= WIN_SCORE || score[1] >= WIN_SCORE) return true;
-    if (completedTurns >= MAX_ROUNDS * 2) {
-        if (score[0] != score[1]) return true;
-        deuce = true;
-        puts("듀스: 2점 차가 나면 종료합니다.");
-    }
-    return false;
+    return score[0] >= WIN_SCORE || score[1] >= WIN_SCORE
+        || completedTurns >= MAX_ROUNDS;
 }
 
 void showResult(void) {
@@ -197,7 +189,8 @@ void showResult(void) {
     disableRecognition();
     printf("최종 점수 1P: %d / 2P: %d\n", score[0], score[1]);
     if (score[0] == score[1]) {
-        puts("동점");
+        puts("무승부");
+        checkOutput(audio_controller_play("draw"));
     } else {
         int winner = score[0] > score[1] ? 1 : 2;
         printf("%dP 승리\n", winner);

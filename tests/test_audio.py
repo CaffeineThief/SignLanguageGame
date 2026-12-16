@@ -76,6 +76,13 @@ class AudioTest(unittest.TestCase):
         for filename in args[4:]:
             self.assertTrue(Path(filename).is_file())
 
+    def test_draw_announcement(self):
+        self.assertTrue(self.lib.audio_controller_play(b'draw'))
+        self.assertEqual(self.wait_status(), 0)
+        args = (self.directory / 'args').read_text().splitlines()
+        self.assertEqual(unicodedata.normalize('NFC', Path(args[-1]).name), '동점종료.wav')
+        self.assertTrue(Path(args[-1]).is_file())
+
     def test_playback_failure_and_missing_file(self):
         os.environ['AUDIO_TEST_MODE'] = 'fail'
         self.assertTrue(self.lib.audio_controller_play(b'correct'))

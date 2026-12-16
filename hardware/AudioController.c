@@ -36,13 +36,14 @@ static const SoundEntry SOUND_TABLE[] = {
     {"ㅔ", "에.wav", "에.wav"},   {"ㅖ", "예.wav", "예.wav"},   {"ㅢ", "의.wav", "의.wav"},
     {"ㅚ", "외.wav", "외.wav"},   {"ㅟ", "위.wav", "위.wav"},
 
-    // 게임 진행 안내 (6개)
+    // 게임 진행 안내 (7개)
     {"game_start", "게임시작.wav", "게임시작.wav"},
     {"correct", "정답.wav", "정답.wav"},
     {"timeout", "시간초과.wav", "시간초과.wav"},
     {"pause", "일시정지.wav", "일시정지.wav"},
     {"win_1p", "1P승리.wav", "1P승리.wav"},
-    {"win_2p", "2P승리.wav", "2P승리.wav"}
+    {"win_2p", "2P승리.wav", "2P승리.wav"},
+    {"draw", "동점종료.wav", "동점종료.wav"}
 };
 
 static const int SOUND_COUNT = sizeof(SOUND_TABLE) / sizeof(SOUND_TABLE[0]);

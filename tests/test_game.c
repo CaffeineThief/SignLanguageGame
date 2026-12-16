@@ -34,7 +34,13 @@ int display_scores(int a, int b, bool visible, long long now) {
 }
 void cleanup_hardware(void) {}
 bool audio_controller_init(const char *dir) { return dir != NULL; }
-bool audio_controller_play(const char *id) { assert(id); audioStatus = 1; return true; }
+static int drawPlays = 0;
+bool audio_controller_play(const char *id) {
+    assert(id);
+    if (strcmp(id, "draw") == 0) ++drawPlays;
+    audioStatus = 1;
+    return true;
+}
 bool audio_controller_play_quiz(const char *label) { assert(label); audioStatus = 1; return true; }
 void audio_controller_stop(void) { audioStatus = 0; }
 int audio_controller_status(void) { return audioStatus; }
@@ -168,27 +174,24 @@ int main(void) {
     assert(gameState == FINISHED && score[first] == 5 && score[1 - first] == 0);
 
     freshGame();
-    for (int i = 0; i < 30; ++i) {
+    first = currentPlayer;
+    for (int i = 0; i < 20; ++i) {
+        assert(gameState == PLAYING && currentPlayer == (first + i) % 2);
         fakeNow = turnDeadline; updateGame(); finishAudio();
-        if (i < 29) assert(!deuce);
-        finishAudio();
+        if (i < 19) finishAudio();
     }
-    assert(deuce && completedTurns == 30 && gameState == PLAYING);
-    assert(judgeAnswer(answer)); finishAudio(); finishAudio();
-    assert(gameState == PLAYING); // 듀스 1점 차로는 끝나지 않는다.
-    fakeNow = turnDeadline; updateGame(); finishAudio(); finishAudio();
-    assert(judgeAnswer(answer)); finishAudio();
-    assert(gameState == FINISHED);
+    assert(gameState == FINISHED && completedTurns == 20);
+    assert(score[0] == score[1] && audioStatus == 1 && drawPlays == 1);
+    finishAudio();
+    assert(gameState == FINISHED && audioStatus == 0 && drawPlays == 1);
 
     freshGame();
-    score[0] = 3; score[1] = 2; completedTurns = 29;
+    score[0] = 3; score[1] = 2; completedTurns = 19;
     fakeNow = turnDeadline; updateGame(); finishAudio();
-    assert(gameState == FINISHED && completedTurns == 30);
+    assert(gameState == FINISHED && completedTurns == 20);
+    assert(drawPlays == 1);
 
     freshGame();
-    score[0] = 10; score[1] = 9; deuce = true;
-    assert(!isGameFinished());
-    score[0] = 11; assert(isGameFinished());
     assertEmergencyStopsInState(PLAYING);
     assertEmergencyStopsInState(PAUSED);
     assertEmergencyStopsInState(FINISHED);
