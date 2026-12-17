@@ -86,12 +86,12 @@ sudo apt install build-essential libjson-c-dev alsa-utils fonts-nanum
 
 GPIO와 PWM sysfs 권한이 필요한 경우 기존 하드웨어 테스트를 실행했던 권한 설정을 사용한다.
 `run.sh`는 기본으로 USB Audio Device(`plughw:CARD=Device,DEV=0`)에 출력하며,
-장치에 설정된 재생 볼륨을 사용한다.
+실행할 때마다 해당 카드의 `Speaker` 음소거를 해제하고 음량을 100%로 맞춘다.
 `aplay`가 출력 장치를 열지 못하면 `aplay -l`에서 연결한 장치를 확인하고,
 `aplay -D plughw:카드번호,장치번호 음원.wav`로 재생을 시험한다.
 재생이 확인된 장치를 `SIGN_GAME_AUDIO_DEVICE`에 지정할 수 있다.
 실행 스크립트가 빌드 후 C 게임과 Python 카메라를 함께 실행한다.
-루트의 `.venv/bin/python3`가 있으면 사용하고, 없으면 현재 환경의 `python3`를 사용한다.
+시작 시 상위 폴더의 `../.venv/bin/activate`를 자동으로 불러온다. 이 파일이 없으면 프로젝트 내부의 `.venv/bin/python3`, 현재 환경의 `python3` 순서로 사용한다.
 `Ctrl+C` 또는 어느 한 프로그램 종료 시 두 프로그램을 모두 정리한다.
 승패가 결정되어도 프로그램은 종료하지 않고 결과 화면에서 대기한다.
 
@@ -102,7 +102,7 @@ GPIO와 PWM sysfs 권한이 필요한 경우 기존 하드웨어 테스트를 �
 서버의 `접수` 응답은 전송 결과이며 정답 판정은 C 게임에서 처리한다.
 
 라즈베리파이에 모니터가 없어도 `--preview`로 카메라 영상을 맥에서 볼 수 있다.
-라즈베리파이에서 `sudo env PATH="$PATH" ./run.sh --preview`로 게임을 실행한다.
+라즈베리파이에서 `sudo ./run.sh --preview`로 게임을 실행한다.
 맥의 새 터미널에서 `ssh -N -L 127.0.0.1:8080:127.0.0.1:8080 pi@라즈베리파이_IP`를 실행한 뒤,
 맥 브라우저에서 `http://127.0.0.1:8080`을 연다. 초록 점은 검출된 손의 랜드마크를 표시한다.
 

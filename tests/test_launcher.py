@@ -14,13 +14,18 @@ ROOT = Path(__file__).resolve().parents[1]
 class LauncherTest(unittest.TestCase):
     def check_shutdown(self, first, audio_device=None):
         with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
+            root = Path(directory) / 'SignLanguageGame'
+            root.mkdir()
             shutil.copy(ROOT / 'run.sh', root / 'run.sh')
-            (root / '.venv/bin').mkdir(parents=True)
+            venv = root / '.venv' if first == 'game' else root.parent / '.venv'
+            (venv / 'bin').mkdir(parents=True)
+            if first != 'game':
+                (venv / 'bin/activate').write_text(f'export VIRTUAL_ENV="{venv}"\n')
             (root / 'make').write_text('#!/bin/sh\nexit 0\n')
             for name, path in [('game', root / 'sign-game'),
-                               ('camera', root / '.venv/bin/python3')]:
+                               ('camera', venv / 'bin/python3')]:
                 path.write_text('#!/bin/sh\n'
+                                f'echo "$VIRTUAL_ENV" > {name}.venv\n'
                                 f'printf "%s\\n" "$SIGN_GAME_AUDIO_DEVICE" > {name}.audio\n'
                                 f'printf "%s\\n" "$@" > {name}.args\n'
                                 f'echo $$ > {name}.pid\n'
@@ -28,7 +33,11 @@ class LauncherTest(unittest.TestCase):
                                 'while :; do sleep 0.1; done\n')
                 path.chmod(0o755)
             (root / 'make').chmod(0o755)
+            mixer = root / 'amixer'
+            mixer.write_text('#!/bin/sh\necho "$@" > mixer.args\n')
+            mixer.chmod(0o755)
             env = dict(os.environ, PATH=str(root) + os.pathsep + os.environ['PATH'])
+            env.pop('VIRTUAL_ENV', None)
             if audio_device is None:
                 env.pop('SIGN_GAME_AUDIO_DEVICE', None)
             else:
@@ -47,8 +56,15 @@ class LauncherTest(unittest.TestCase):
                     os.kill(int((root / f'{first}.pid').read_text()), signal.SIGTERM)
                 code = process.wait(timeout=5)
                 self.assertEqual(code, 130 if first == 'interrupt' else 0)
+                if first != 'game':
+                    self.assertEqual((root / 'camera.venv').read_text().strip(), str(venv))
                 self.assertEqual((root / 'game.audio').read_text().strip(),
                                  audio_device or 'plughw:CARD=Device,DEV=0')
+                if audio_device is None:
+                    self.assertEqual((root / 'mixer.args').read_text().strip(),
+                                     '-q -c Device sset Speaker 100% unmute')
+                else:
+                    self.assertFalse((root / 'mixer.args').exists())
                 self.assertEqual((root / 'camera.args').read_text().splitlines(),
                                  ['-u', 'camera/webcam_picam.py', '--preview'])
                 for name in ('game', 'camera'):
